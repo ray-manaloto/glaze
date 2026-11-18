@@ -1,0 +1,4 @@
+msg_seq_num u64 34
+body_length u32 9
+sender_comp_id sv 49
+poss_dup_flag bool 43 1
