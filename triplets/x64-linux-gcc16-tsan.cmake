@@ -1,0 +1,26 @@
+# vcpkg triplet: x86_64 Linux, ports built with the glaze-fix toolchain and compiler gcc16, with ThreadSanitizer (tsan; Linux only: GCC 16 on macOS has no TSan runtime).
+# vcpkg chain-loads our toolchain, so ports get the same compiler and standard library as the
+# project (each port keeps its own C++ standard; see the toolchain). The libraries are built with the same sanitizer as a tsan build: TSan reports
+# false data races on synchronization done inside uninstrumented library code.
+# Make-based ports such as OpenSSL take CC and CXX from the environment over the compiler vcpkg
+# detected from our toolchain, so a shell that exports them would build those ports with another
+# compiler. Clear them for the port build (the triplet runs inside it).
+unset(ENV{CC})
+unset(ENV{CXX})
+set(VCPKG_TARGET_ARCHITECTURE x64)
+set(VCPKG_CRT_LINKAGE dynamic)
+set(VCPKG_LIBRARY_LINKAGE static)
+set(VCPKG_CMAKE_SYSTEM_NAME Linux)
+set(VCPKG_CHAINLOAD_TOOLCHAIN_FILE "${CMAKE_CURRENT_LIST_DIR}/../cmake/toolchains/glaze-fix.cmake")
+set(VCPKG_CMAKE_CONFIGURE_OPTIONS -DGLAZE_FIX_COMPILER=gcc16 -DGLAZE_FIX_SANITIZER=tsan -DGLAZE_FIX_HARDENING=none -DGLAZE_FIX_PORT_BUILD=ON)
+# Compilers chosen outside PATH (see the toolchain); passed through and part of the port hash.
+set(VCPKG_ENV_PASSTHROUGH GLAZE_FIX_CXX GLAZE_FIX_CC)
+# Rebuild every port when the toolchain file changes.
+set(VCPKG_HASH_ADDITIONAL_FILES "${CMAKE_CURRENT_LIST_DIR}/../cmake/toolchains/glaze-fix.cmake")
+
+# Per-port setting (vcpkg loads the triplet with PORT set): reflect-cpp's C++26 reflection backend.
+# GCC 16 only: clang-p2996 crashes on it and LLVM clang 23 has no reflection. Done here rather
+# than in a copy of the port, so reflect-cpp keeps following vcpkg.json's builtin-baseline.
+if(PORT STREQUAL "reflectcpp")
+  list(APPEND VCPKG_CMAKE_CONFIGURE_OPTIONS -DREFLECTCPP_USE_CPP26_REFLECTION=ON -DGLAZE_FIX_EXTRA_CXX_FLAGS=-freflection)
+endif()
